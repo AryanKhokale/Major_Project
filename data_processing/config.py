@@ -15,7 +15,7 @@ STAC_URL = "https://stac.dataspace.copernicus.eu/v1"
 COLLECTION = "sentinel-2-l2a"
 
 # Search window
-LOOKBACK_DAYS = 5
+LOOKBACK_DAYS = 7
 SEARCH_LIMIT = 100
 MAX_CLOUD_COVER = 80
 

@@ -133,6 +133,10 @@ def process_date(date_dir, output_dir):
     b08, _, _ = mosaic_same_date(item_dirs, "B08_10m")
     scl, scl_transform, _ = mosaic_same_date(item_dirs, "SCL_20m")
 
+    # --- ADDED: mosaic SWIR1 (B11) and SWIR2 (B12), both natively 20m ---
+    b11, b11_transform, b11_profile = mosaic_same_date(item_dirs, "B11_20m")
+    b12, b12_transform, b12_profile = mosaic_same_date(item_dirs, "B12_20m")
+
     if b04 is None or b08 is None:
         print("  missing required bands, skipping")
         return False
@@ -163,6 +167,26 @@ def process_date(date_dir, output_dir):
     b08_clean = denoise_band(b08, cloud_mask)
     b03_clean = denoise_band(b03, cloud_mask) if b03 is not None else None
 
+    # --- ADDED: resample SWIR bands from 20m onto the 10m target grid,
+    # convert to reflectance, then denoise using the same cloud mask ---
+    b11_clean = None
+    if b11 is not None:
+        b11_resampled = resample_to_match(
+            b11.astype(np.float32), b11_transform, b11_profile["crs"],
+            target_shape, transform, crs,
+        )
+        b11_resampled = to_reflectance(b11_resampled)
+        b11_clean = denoise_band(b11_resampled, cloud_mask)
+
+    b12_clean = None
+    if b12 is not None:
+        b12_resampled = resample_to_match(
+            b12.astype(np.float32), b12_transform, b12_profile["crs"],
+            target_shape, transform, crs,
+        )
+        b12_resampled = to_reflectance(b12_resampled)
+        b12_clean = denoise_band(b12_resampled, cloud_mask)
+
     ndvi = compute_ndvi(b04_clean, b08_clean)
     ndvi[cloud_mask] = np.nan
 
@@ -185,6 +209,11 @@ def process_date(date_dir, output_dir):
         outputs["B03_clean.tif"] = b03_clean
     if ndwi is not None:
         outputs["NDWI.tif"] = ndwi
+    # --- ADDED: write out SWIR1/SWIR2, now resampled to the 10m grid ---
+    if b11_clean is not None:
+        outputs["B11_clean.tif"] = b11_clean
+    if b12_clean is not None:
+        outputs["B12_clean.tif"] = b12_clean
 
     for name, array in outputs.items():
         out_path = out_dir / name

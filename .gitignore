@@ -1,8 +1,45 @@
+# Environment
 .env
+.venv/
+venv/
+
+# Python
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Satellite datasets (large)
 Tanot_Sentinel_Data/
 Tanot_Raw_Bands/
 Tanot_Preprocessed/
+Tanot_Stacked/
+data_processing/Tanot_Sentinel_Data/
+data_processing/Tanot_Raw_Bands/
+data_processing/Tanot_Preprocessed/
+data_processing/Tanot_Stacked/
+Prithvi/examples
+
+
+# Model outputs
+embeddings/
+output/
+outputs/
+
+# Temporary files
 *.tmp
+*.log
+
+# Large geospatial files
+*.tif
+*.tiff
+
+# NumPy arrays (optional)
+*.npy
