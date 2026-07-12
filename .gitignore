@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+Tanot_Sentinel_Data/
+Tanot_Raw_Bands/
+Tanot_Preprocessed/
+*.tmp
