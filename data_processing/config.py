@@ -35,7 +35,9 @@ DEFAULT_OFFSET = -0.1
 DENOISE_STRENGTH = 0.04
 
 
-def date_range():
+def date_range(start_date=None, end_date=None):
+    if start_date is not None and end_date is not None:
+        return f"{start_date}/{end_date}"
     today = datetime.utcnow().date()
     start = today - timedelta(days=LOOKBACK_DAYS)
     return f"{start}/{today}"
