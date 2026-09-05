@@ -69,6 +69,9 @@ def denoise_band(band, mask):
     )
 
     cleaned[valid] = denoised[valid] * (high - low) + low if high > low else denoised[valid]
+    
+    # Cloud pixels are set to NaN. 
+    # Do NOT artificially inpaint them; preserve scientific data integrity.
     cleaned[mask] = np.nan
     return cleaned
 
@@ -230,7 +233,7 @@ def process_date(date_dir, output_dir):
     return True
 
 
-def run_preprocessing(raw_dir=RAW_DIR, output_dir=PREPROCESSED_DIR):
+def run_preprocessing(raw_dir=RAW_DIR, output_dir=PREPROCESSED_DIR, target_dates=None):
     raw_dir = Path(raw_dir)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -238,6 +241,8 @@ def run_preprocessing(raw_dir=RAW_DIR, output_dir=PREPROCESSED_DIR):
     processed = 0
     for date_dir in sorted(raw_dir.iterdir()):
         if not date_dir.is_dir() or date_dir.name == "__pycache__":
+            continue
+        if target_dates and date_dir.name not in target_dates:
             continue
         if process_date(date_dir, output_dir):
             processed += 1

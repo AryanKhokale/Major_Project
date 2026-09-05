@@ -71,14 +71,16 @@ def stack_date(date_dir, output_dir):
     return True
 
 
-def run_stacking(preprocessed_dir=PREPROCESSED_DIR, output_dir=STACKED_DIR):
+def run_stacking(preprocessed_dir=PREPROCESSED_DIR, output_dir=STACKED_DIR, target_dates=None):
     preprocessed_dir = Path(preprocessed_dir)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     stacked_count = 0
     for date_dir in sorted(preprocessed_dir.iterdir()):
-        if not date_dir.is_dir():
+        if not date_dir.is_dir() or date_dir.name == "__pycache__":
+            continue
+        if target_dates and date_dir.name not in target_dates:
             continue
         print(f"\nStacking {date_dir.name}")
         if stack_date(date_dir, output_dir):

@@ -25,6 +25,12 @@ data_processing/Tanot_Sentinel_Data/
 data_processing/Tanot_Raw_Bands/
 data_processing/Tanot_Preprocessed/
 data_processing/Tanot_Stacked/
+data_processing/Tanot_Patches/
+data_processing/Tanot_Embeddings/
+data_processing/Tanot_Comparison/
+Tanot_Patches/
+Tanot_Embeddings/
+Tanot_Comparison/
 Prithvi/examples
 
 
@@ -43,3 +49,8 @@ outputs/
 
 # NumPy arrays (optional)
 *.npy
+
+# Temporary download files & databases
+*.jp2
+_temp_band*
+*.parquet

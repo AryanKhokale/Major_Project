@@ -73,7 +73,10 @@ def download_remote_band(url, auth, temp_path, retries=3):
                     print(flush=True)
                 return
         except (ChunkedEncodingError, RequestsConnectionError, IOError, requests.HTTPError) as exc:
-            temp_path.unlink(missing_ok=True)
+            try:
+                temp_path.unlink(missing_ok=True)
+            except PermissionError:
+                pass
             if attempt == retries:
                 raise RuntimeError(f"Download failed after {retries} attempts: {exc}") from exc
             wait = attempt * 5
@@ -95,7 +98,10 @@ def read_clipped_band(url, auth, bbox, crs):
             transform = src.window_transform(window)
             out_crs = src.crs
     finally:
-        temp_path.unlink(missing_ok=True)
+        try:
+            temp_path.unlink(missing_ok=True)
+        except PermissionError:
+            pass # Windows GDAL lock issue; it will be overwritten or cleaned up later
 
     return data, transform, out_crs
 
@@ -117,24 +123,36 @@ def save_geotiff(path, data, transform, crs, nodata=0):
         dst.write(data, 1)
 
 
-def search_items():
+def search_items(start_date=None, end_date=None):
     catalog = Client.open(STAC_URL)
     query = catalog.search(
         collections=[COLLECTION],
         bbox=BBOX,
-        datetime=date_range(),
+        datetime=date_range(start_date, end_date),
         query={"eo:cloud_cover": {"lt": MAX_CLOUD_COVER}},
         limit=SEARCH_LIMIT,
     )
     return list(query.items())
 
 
-def download_bands(output_dir=RAW_DIR):
+def download_bands(output_dir=RAW_DIR, start_date=None, end_date=None, target_dates=None):
     auth = CDSEAuth()
     auth.get_token()
 
-    items = search_items()
+    # If specific target_dates are provided, derive the search range from them
+    if target_dates and not start_date and not end_date:
+        start_date = min(target_dates)
+        end_date = max(target_dates)
+
+    items = search_items(start_date, end_date)
+
+    # Filter to only keep items matching the exact target dates
+    if target_dates:
+        items = [item for item in items if item.datetime.strftime("%Y-%m-%d") in target_dates]
+
     print(f"Found {len(items)} products", flush=True)
+    if target_dates:
+        print(f"  Filtered to target dates: {target_dates}")
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
