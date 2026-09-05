@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -18,13 +19,78 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from PIL import Image
 
-from comparison import COMPARISON_DIR
+from comparison import (
+    COMPARISON_DIR,
+    EMBEDDINGS_PATH,
+    compare_dates,
+    get_available_dates,
+    load_embeddings,
+    save_outputs,
+)
 from data_processing.config import PREPROCESSED_DIR
 from data_processing.tile_patches import PATCHES_DIR
 
 AOIS = [
     {"id": "tanot", "name": "Tanot Sector", "region": "Rajasthan Border Belt"},
 ]
+
+logger = logging.getLogger("api.comparison")
+
+
+def _pair_dir(date_a: str, date_b: str) -> Path:
+    return COMPARISON_DIR / f"{date_a}_vs_{date_b}"
+
+
+def _comparison_complete(pair_dir: Path) -> bool:
+    return (pair_dir / "status_matrix.npy").exists() and (pair_dir / "stats.json").exists()
+
+
+def _find_cached_comparison(date_a: str, date_b: str) -> Path | None:
+    requested = _pair_dir(date_a, date_b)
+    if _comparison_complete(requested):
+        return requested
+    reversed_dir = _pair_dir(date_b, date_a)
+    if _comparison_complete(reversed_dir):
+        return reversed_dir
+    return None
+
+
+def _comparison_payload(pair_dir: Path) -> dict:
+    status_matrix = np.load(pair_dir / "status_matrix.npy")
+    stats = json.loads((pair_dir / "stats.json").read_text(encoding="utf-8"))
+    return {
+        "statusMatrix": status_matrix.tolist(),
+        "stats": stats,
+    }
+
+
+def _ensure_comparison(date_a: str, date_b: str) -> Path:
+    cached = _find_cached_comparison(date_a, date_b)
+    if cached is not None:
+        return cached
+
+    try:
+        df = load_embeddings(EMBEDDINGS_PATH)
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=404,
+            detail="No embeddings found. Run the embed step first.",
+        ) from None
+
+    available = get_available_dates(df)
+    for date in (date_a, date_b):
+        if date not in available:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No embeddings found for {date}. Run the embed step first.",
+            )
+
+    msg = f"Computing comparison on-demand: {date_a} vs {date_b}"
+    print(msg, flush=True)
+    logger.info(msg)
+
+    long_df, dist_matrix, status_matrix, coverage = compare_dates(df, date_a, date_b)
+    return save_outputs(long_df, dist_matrix, status_matrix, date_a, date_b, coverage)
 
 app = FastAPI(title="BorderWatch API")
 app.add_middleware(
@@ -96,19 +162,5 @@ def get_patch_manifest(date: str):
 
 @app.get("/api/comparison/{date_a}/{date_b}")
 def get_comparison(date_a: str, date_b: str):
-    pair_dir = COMPARISON_DIR / f"{date_a}_vs_{date_b}"
-    status_path = pair_dir / "status_matrix.npy"
-    stats_path = pair_dir / "stats.json"
-
-    if not status_path.exists() or not stats_path.exists():
-        raise HTTPException(
-            status_code=404,
-            detail=f"Comparison not yet computed for {date_a} vs {date_b}",
-        )
-
-    status_matrix = np.load(status_path)
-    stats = json.loads(stats_path.read_text(encoding="utf-8"))
-    return {
-        "statusMatrix": status_matrix.tolist(),
-        "stats": stats,
-    }
+    pair_dir = _ensure_comparison(date_a, date_b)
+    return _comparison_payload(pair_dir)
