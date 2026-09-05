@@ -10,10 +10,7 @@ Usage:
 
 import argparse
 import importlib
-import sys
 from pathlib import Path
-
-from config import PROJECT_ROOT
 
 
 def _call(module_name: str, function_candidates: list[str], **kwargs):
@@ -26,42 +23,46 @@ def _call(module_name: str, function_candidates: list[str], **kwargs):
     raise RuntimeError(f"{module_name}: none of {function_candidates} found")
 
 def step_fetch(start_date: str = None, end_date: str = None, target_dates: list[str] = None):
-    mod = importlib.import_module("raw_bands")
+    mod = importlib.import_module("data_processing.raw_bands")
     mod.download_bands(start_date=start_date, end_date=end_date, target_dates=target_dates)
     print("✅ fetch complete")
 
 
 def step_preprocess(target_dates: list[str] = None):
-    _call("preprocessing.pipeline", ["run_preprocessing", "run", "main"], target_dates=target_dates)
+    _call("data_processing.preprocessing.pipeline", ["run_preprocessing", "run", "main"], target_dates=target_dates)
     print("✅ preprocess complete")
 
 
 def step_stack(target_dates: list[str] = None):
-    _call("stack_band", ["run_stacking", "stack_all_dates", "run", "main"], target_dates=target_dates)
+    _call("data_processing.stack_band", ["run_stacking", "stack_all_dates", "run", "main"], target_dates=target_dates)
     print("✅ stack complete")
 
 
 def step_tile(target_dates: list[str] = None):
-    _call("tile_patches", ["run_tiling", "tile_all_dates", "run", "main"], target_dates=target_dates)
+    _call("data_processing.tile_patches", ["run_tiling", "tile_all_dates", "run", "main"], target_dates=target_dates)
     print("✅ tile complete")
 
 
 def step_embed(target_dates: list[str] = None):
-    _call("embeddings", ["run_embeddings", "generate_embeddings", "run", "main"], target_dates=target_dates)
+    import sys
+    from pathlib import Path
+
+    prithvi_dir = str(Path(__file__).resolve().parent.parent / "Prithvi")
+    if prithvi_dir not in sys.path:
+        sys.path.insert(0, prithvi_dir)
+    import extract_patch_embedding as embed_mod
+
+    embed_mod.run_embeddings(target_dates=target_dates)
     print("✅ embeddings complete")
 
 
 def step_composite(gap_days: int = 14):
-    from composite import run_compositing
+    from data_processing.composite import run_compositing
     run_compositing(gap_days=gap_days)
     print("✅ composite complete")
 
 
 def step_compare(date_a: str | None, date_b: str | None, embeddings_path: str | None, use_composite: bool = False):
-    parent = str(Path(PROJECT_ROOT).parent)
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-
     import comparison as cmp
 
     # Use composited embeddings if available and requested

@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import rasterio
 
-from config import PREPROCESSED_DIR, PROJECT_ROOT
+from data_processing.config import PREPROCESSED_DIR, PROJECT_ROOT
 
 # Order matters: this must match Prithvi's config.json "bands" order
 # (B02=Blue, B03=Green, B04=Red, B08=NIR, B11=SWIR1, B12=SWIR2)

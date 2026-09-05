@@ -10,8 +10,8 @@ from pystac_client import Client
 from rasterio.windows import from_bounds
 from requests.exceptions import ChunkedEncodingError, ConnectionError as RequestsConnectionError
 
-from cdse_auth import CDSEAuth
-from config import (
+from data_processing.cdse_auth import CDSEAuth
+from data_processing.config import (
     BBOX,
     COLLECTION,
     DEFAULT_OFFSET,

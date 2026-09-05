@@ -107,6 +107,45 @@ def _convert_np_uint8(float_image: torch.Tensor):
     return image
 
 
+def load_pretrained_cfg(config_path: str) -> dict:
+    """Load the `pretrained_cfg` block from Prithvi config.json / config.yaml."""
+    with open(config_path, "r") as f:
+        return yaml.safe_load(f)["pretrained_cfg"]
+
+
+def get_device() -> torch.device:
+    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+def load_prithvi_model(
+    config: dict,
+    checkpoint: str,
+    device: torch.device,
+    num_frames: int | None = None,
+    encoder_only: bool = False,
+) -> PrithviMAE:
+    """Instantiate PrithviMAE and load a checkpoint (pos embeddings are rebuilt)."""
+    cfg = dict(config)
+    if num_frames is not None:
+        cfg["num_frames"] = num_frames
+    cfg["in_chans"] = len(cfg["bands"])
+    cfg["encoder_only"] = encoder_only
+
+    model = PrithviMAE(**cfg)
+    model.to(device)
+
+    try:
+        state_dict = torch.load(checkpoint, map_location=device, weights_only=False)
+    except TypeError:
+        state_dict = torch.load(checkpoint, map_location=device)
+    for k in list(state_dict.keys()):
+        if "pos_embed" in k:
+            del state_dict[k]
+    model.load_state_dict(state_dict, strict=False)
+    model.eval()
+    return model
+
+
 def load_example(
     file_paths: List[str],
     mean: List[float],
@@ -283,11 +322,7 @@ def main(
 ):
     os.makedirs(output_dir, exist_ok=True)
 
-    # Get parameters --------
-
-    import json
-    with open(config_path, "r") as f:
-        config = yaml.safe_load(f)['pretrained_cfg']
+    config = load_pretrained_cfg(config_path)
 
     batch_size = 1
     bands = config['bands']
@@ -305,44 +340,19 @@ def main(
             "The original model was trained for 3 time steps (expecting 3 files). \nResults with different numbers of timesteps may vary"
         )
 
-    if torch.cuda.is_available():
-        device = torch.device("cuda")
-    else:
-        device = torch.device("cpu")
-
+    device = get_device()
     print(f"Using {device} device.\n")
-
-    # Loading data ---------------------------------------------------------------------------------
 
     input_data, meta_data = load_example(
         file_paths=data_files, indices=input_indices, mean=mean, std=std
     )
 
-    # Create model and load checkpoint -------------------------------------------------------------
-
-    config.update(
-        num_frames=num_frames,
-        in_chans=len(bands),
+    model = load_prithvi_model(
+        config, checkpoint, device, num_frames=num_frames, encoder_only=False
     )
-
-    model = PrithviMAE(**config)
-
     total_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
     print(f"\n--> Model has {total_params:,} parameters.\n")
-
-    model.to(device)
-
-    state_dict = torch.load(checkpoint, map_location=device)
-    # discard fixed pos_embedding weight
-    for k in list(state_dict.keys()):
-        if 'pos_embed' in k:
-            del state_dict[k]
-    model.load_state_dict(state_dict, strict=False)
     print(f"Loaded checkpoint from {checkpoint}")
-
-    # Running model --------------------------------------------------------------------------------
-
-    model.eval()
     channels = [bands.index(b) for b in ["B04", "B03", "B02"]]  # BGR -> RGB
 
     # Reflect pad if not divisible by img_size

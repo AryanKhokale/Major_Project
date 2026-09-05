@@ -18,7 +18,7 @@ import rasterio
 from rasterio.windows import Window
 from rasterio.warp import transform as warp_transform
 
-from config import PROJECT_ROOT, PREPROCESSED_DIR
+from data_processing.config import PROJECT_ROOT, PREPROCESSED_DIR
 
 STACKED_DIR = PROJECT_ROOT / "Tanot_Stacked"
 PATCHES_DIR = PROJECT_ROOT / "Tanot_Patches"

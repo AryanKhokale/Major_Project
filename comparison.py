@@ -165,12 +165,15 @@ def compare_dates(
         # Return empty but valid structures
         empty_df = pd.DataFrame(columns=["row", "col", "distance"])
         empty_matrix = np.array([[np.nan]])
-        return empty_df, empty_matrix, coverage
+        empty_status = np.array([[2]], dtype=np.uint8)
+        return empty_df, empty_matrix, empty_status, coverage
 
     # Compute distances ONLY for common_valid
     distances = np.full(len(merged), np.nan, dtype=np.float32)
     valid_mask = merged["common_valid"].to_numpy()
-    
+    vec_a = np.stack(merged["embedding_a"].to_list())
+    vec_b = np.stack(merged["embedding_b"].to_list())
+
     if valid_mask.any():
         vec_a_valid = vec_a[valid_mask]
         vec_b_valid = vec_b[valid_mask]

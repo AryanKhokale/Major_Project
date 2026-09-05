@@ -2,7 +2,7 @@ import json
 import shutil
 from pathlib import Path
 
-from config import LEGACY_PREVIEW_DIR, PREPROCESSED_DIR, RAW_DIR
+from data_processing.config import LEGACY_PREVIEW_DIR, PREPROCESSED_DIR, RAW_DIR
 
 
 def validate_preprocessed(raw_dir=RAW_DIR, output_dir=PREPROCESSED_DIR):

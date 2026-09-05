@@ -6,7 +6,7 @@ from rasterio.merge import merge
 from rasterio.warp import reproject, Resampling
 from skimage.restoration import denoise_bilateral
 
-from config import (
+from data_processing.config import (
     BANDS_10M,
     BANDS_20M,
     DEFAULT_OFFSET,
